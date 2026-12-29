@@ -36,7 +36,7 @@ class Payrexx extends PaymentModule
         $this->name = 'payrexx';
         $this->tab = 'payments_gateways';
         $this->module_key = '0c4dbfccbd85dd948fd9a13d5a4add90';
-        $this->version = '1.6.17';
+        $this->version = '1.6.18';
         $this->author = 'Payrexx';
         $this->is_eu_compatible = 1;
         $this->ps_versions_compliancy = ['min' => '8.0'];
@@ -136,6 +136,10 @@ class Payrexx extends PaymentModule
             ],
             'input' => [
                 [
+                    'type' => 'hidden',
+                    'name' => 'payrexx_config_token',
+                ],
+                [
                     'type' => 'select',
                     'label' => 'Payment Platform',
                     'name' => 'payrexx_platform',
@@ -213,6 +217,7 @@ class Payrexx extends PaymentModule
         foreach (PayrexxConfig::getConfigKeys() as $configKey) {
             $fieldsValue[strtolower($configKey)] = Configuration::get($configKey);
         }
+        $fieldsValue['payrexx_config_token'] = $this->getConfigToken();
         $helper = new HelperForm();
         $helper->module = $this;
         $helper->name_controller = $this->name;
@@ -301,12 +306,27 @@ class Payrexx extends PaymentModule
     }
 
     /**
+     * Get the token of the settings form.
+     */
+    private function getConfigToken(): string
+    {
+        return Tools::hash('payrexx_config' . (int) $this->context->employee->id);
+    }
+
+    /**
      * Process config values.
      */
     private function postProcess()
     {
         if (!Tools::isSubmit('payrexx_config')) {
             return;
+        }
+        if (!$this->getPermission('configure')
+            || !hash_equals($this->getConfigToken(), (string) Tools::getValue('payrexx_config_token'))
+        ) {
+            $this->context->controller->errors[] = 'The settings are not saved. Please check your permissions and try again.';
+
+            return false;
         }
         $payrexxApiService = new PayrexxApiService();
         $signatureCheck = $payrexxApiService->validateSignature(

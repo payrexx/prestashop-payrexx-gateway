@@ -5,16 +5,22 @@
  * @copyright 2025 Payrexx
  * @license   MIT License
  */
+// Login window opened by the connect button and the platform it was opened for
+let connectWindow = null;
+let connectPlatform = null;
+
 function connect() {
     const button = $('#connect-with-platform-button');
     const platformUrl = $('#payrexx-platform-select').val();
 
     let popupWindow = createPopup(platformUrl);
+    connectWindow = popupWindow;
+    connectPlatform = platformUrl;
 
     // Check if the popup is closed manually (i.e., without receiving a message)
     let popupCheck;
     popupCheck = setInterval(() => {
-        if (popupWindow.closed) {
+        if (!popupWindow || popupWindow.closed) {
             popupWindow = null;
             clearInterval(popupCheck);
             button.prop('disabled', false);
@@ -26,6 +32,10 @@ function connect() {
 
 // Receive postMessage from popup
 window.addEventListener('message', function (event) {
+    // Only the login window opened above may send the credentials
+    if (!connectWindow || event.source !== connectWindow || event.origin !== `https://login.${connectPlatform}`) {
+        return;
+    }
     if (!event.data || !event.data.instance) {
         return;
     }
@@ -35,6 +45,7 @@ window.addEventListener('message', function (event) {
     const apiKey = event.data.instance.apikey;
     const instance = event.data.instance.name;
 
+    $('#payrexx-platform-select').val(connectPlatform);
     $('#payrexx-instance-name-input').val(instance);
     $('#payrexx-api-secret-input').val(apiKey);
 
