@@ -115,6 +115,10 @@ class Payrexx extends PaymentModule
 
     public function getContent()
     {
+        if (!$this->getPermission('configure')) {
+            return $this->displayError('You do not have permission to configure this module.');
+        }
+
         $this->postProcess();
 
         if (!$this->isRegisteredInHook('actionAdminControllerSetMedia')) {
@@ -321,10 +325,8 @@ class Payrexx extends PaymentModule
         if (!Tools::isSubmit('payrexx_config')) {
             return;
         }
-        if (!$this->getPermission('configure')
-            || !hash_equals($this->getConfigToken(), (string) Tools::getValue('payrexx_config_token'))
-        ) {
-            $this->context->controller->errors[] = 'The settings are not saved. Please check your permissions and try again.';
+        if (!hash_equals($this->getConfigToken(), (string) Tools::getValue('payrexx_config_token'))) {
+            $this->context->controller->errors[] = 'The settings are not saved. Please try again.';
 
             return false;
         }
@@ -450,7 +452,7 @@ class Payrexx extends PaymentModule
     {
         // We only want to load this JS on our module's configuration page
         if (Tools::getValue('configure') === $this->name) {
-            $this->context->controller->addJS($this->_path . 'views/js/connect.js');
+            $this->context->controller->addJS($this->_path . 'views/js/connect.js?v=' . $this->version);
         }
     }
 
