@@ -36,7 +36,7 @@ class Payrexx extends PaymentModule
         $this->name = 'payrexx';
         $this->tab = 'payments_gateways';
         $this->module_key = '0c4dbfccbd85dd948fd9a13d5a4add90';
-        $this->version = '1.6.17';
+        $this->version = '1.6.18';
         $this->author = 'Payrexx';
         $this->is_eu_compatible = 1;
         $this->ps_versions_compliancy = ['min' => '8.0'];
@@ -115,6 +115,10 @@ class Payrexx extends PaymentModule
 
     public function getContent()
     {
+        if (!$this->getPermission('configure')) {
+            return $this->displayError('You do not have permission to configure this module.');
+        }
+
         $this->postProcess();
 
         if (!$this->isRegisteredInHook('actionAdminControllerSetMedia')) {
@@ -135,6 +139,10 @@ class Payrexx extends PaymentModule
                 'icon' => 'icon-cogs',
             ],
             'input' => [
+                [
+                    'type' => 'hidden',
+                    'name' => 'payrexx_config_token',
+                ],
                 [
                     'type' => 'select',
                     'label' => 'Payment Platform',
@@ -213,6 +221,7 @@ class Payrexx extends PaymentModule
         foreach (PayrexxConfig::getConfigKeys() as $configKey) {
             $fieldsValue[strtolower($configKey)] = Configuration::get($configKey);
         }
+        $fieldsValue['payrexx_config_token'] = $this->getConfigToken();
         $helper = new HelperForm();
         $helper->module = $this;
         $helper->name_controller = $this->name;
@@ -301,12 +310,25 @@ class Payrexx extends PaymentModule
     }
 
     /**
+     * Get the token of the settings form.
+     */
+    private function getConfigToken(): string
+    {
+        return Tools::hash('payrexx_config' . (int) $this->context->employee->id);
+    }
+
+    /**
      * Process config values.
      */
     private function postProcess()
     {
         if (!Tools::isSubmit('payrexx_config')) {
             return;
+        }
+        if (!hash_equals($this->getConfigToken(), (string) Tools::getValue('payrexx_config_token'))) {
+            $this->context->controller->errors[] = 'The settings are not saved. Please try again.';
+
+            return false;
         }
         $payrexxApiService = new PayrexxApiService();
         $signatureCheck = $payrexxApiService->validateSignature(
@@ -430,7 +452,7 @@ class Payrexx extends PaymentModule
     {
         // We only want to load this JS on our module's configuration page
         if (Tools::getValue('configure') === $this->name) {
-            $this->context->controller->addJS($this->_path . 'views/js/connect.js');
+            $this->context->controller->addJS($this->_path . 'views/js/connect.js?v=' . $this->version);
         }
     }
 
